@@ -1,0 +1,117 @@
+import pandas as pd
+from selenium import webdriver
+from openpyxl import load_workbook
+from webdriver_manager.chrome import ChromeDriverManager
+from selenium.webdriver.common.by import By
+from selenium.webdriver.chrome.service import Service
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+import time
+
+# Configuração do Selenium
+chrome_options = Options()
+chrome_options.add_argument("--ignore-certificate-errors")  # Ignora erros de certificado SSL
+chrome_options.add_argument("--disable-web-security")
+chrome_options.add_argument("--disable-gpu")
+#chrome_options.add_argument("--headless")  # Executa o navegador em modo headless (descomente após depuração)
+service = Service(ChromeDriverManager().install())  # Instalação automática do ChromeDriver
+driver = webdriver.Chrome(service=service, options=chrome_options)
+
+# Carregar o arquivo Excel
+file_path = 'C:/Users/3855-2278/Desktop/Teste automatizacao/teste01.xlsx'  # Atualize com o caminho para o seu arquivo Excel
+wb = load_workbook(file_path)
+
+# Acessar a planilha desejada pelo nome
+sheet_name = input("Digite o nome da planilha da vaga")  # Substitua 'Planilha1' pelo nome da sua planilha
+ws = wb[sheet_name]
+
+# Função para realizar login
+def perform_login(driver):
+    try:
+        wait = WebDriverWait(driver, 20)
+        
+        # Clicar no botão "entrar"
+        entrar_button = wait.until(EC.element_to_be_clickable((By.XPATH, '//*[@id="__next"]/header/div/div/div[3]/nav/ul/li[3]/a')))
+        print("Botão 'entrar' encontrado, clicando...")
+        entrar_button.click()
+        
+        # Preencher o formulário de login
+        email_input = wait.until(EC.visibility_of_element_located((By.XPATH, '/html/body/div[2]/div/main/div/div/div/div/article/div[1]/form/div[1]/div/input')))
+        password_input = wait.until(EC.visibility_of_element_located((By.XPATH, '/html/body/div[2]/div/main/div/div/div/div/article/div[1]/form/div[2]/div/input')))
+        print("Campos de login encontrados, preenchendo...")
+        
+        email_input.send_keys(input("digite o e-mail"))
+        password_input.send_keys("Infrahumana11anos*")
+        
+        # Clicar no botão de login
+        login_button = driver.find_element(By.XPATH, '//*[@id="__next"]/div/main/div/div/div/div/article/div[1]/form/button')
+        print("Botão de login encontrado, clicando...")
+        login_button.click()
+        
+        # Esperar a página carregar após o login
+        wait.until(EC.presence_of_element_located((By.XPATH, '//*[@id="__next"]/div/div/div/div[2]/div/div[2]/div[2]/button')))
+        print("Login realizado com sucesso.")
+        
+    except Exception as e:
+        print(f"Erro ao fazer login: {e}")
+        raise
+
+# Realizar login uma única vez
+try:
+    driver.get("https://www.catho.com.br/curriculos/34513176/")
+    perform_login(driver)
+except Exception as e:
+    print(f"Erro durante o login inicial: {e}")
+    driver.quit()
+    raise
+
+# Iterar sobre os links na coluna G (a partir da linha 3)
+for row in ws.iter_rows(min_row=3, min_col=7, max_col=7):  # Coluna G é a coluna 7
+    cell = row[0]
+    url = cell.value
+    if url:
+        print(f"Processando URL na linha {cell.row}: {url}")
+        driver.get(url)
+        
+        try:
+            # Esperar até que o botão "ver telefone" seja clicável e clicá-lo
+            wait = WebDriverWait(driver, 20)  # Esperar até 20 segundos
+            ver_telefone_button = wait.until(EC.element_to_be_clickable((By.XPATH, '//*[@id="__next"]/div/div/div/div[2]/div/div[2]/div[2]/button')))
+            ver_telefone_button.click()
+
+            # Esperar até que o número de telefone seja visível
+            phone_number_element = wait.until(EC.visibility_of_element_located((By.XPATH, '//*[@id="__next"]/div/div/div/div[2]/div/div[2]/div[2]/div/div')))  # Atualize o XPath conforme necessário
+            phone_number_value = phone_number_element.text
+            print(f"Número de telefone encontrado: {phone_number_value}")
+            
+            # Escrever o número de telefone na coluna B
+            ws.cell(row=cell.row, column=2).value = phone_number_value
+        
+            ver_email_button = wait.until(EC.element_to_be_clickable((By.XPATH, '//*[@id="__next"]/div/div/div/div[2]/div/div[2]/div[3]/button')))
+            ver_email_button.click()
+
+         # Esperar até que o e-mail de telefone seja visível
+            email_element = wait.until(EC.visibility_of_element_located((By.XPATH, '//*[@id="__next"]/div/div/div/div[2]/div/div[2]/div[3]/div/div')))  # Atualize o XPath conforme necessário
+            email_value = email_element.text
+            print(f"Email encontrado: {email_value}")
+            
+        # Escrever o email na coluna E
+            ws.cell(row=cell.row, column=5).value = email_value
+
+            name_element = wait.until(EC.visibility_of_element_located((By.XPATH, '//*[@id="__next"]/div/div/div/div[2]/div/div[1]/div/div[2]/h1/b')))  # Atualize o XPath conforme necessário
+            name_value = name_element.text
+
+        # Escrever o email na coluna E
+            ws.cell(row=cell.row, column=1).value = name_value
+
+        except Exception as e:
+            print(f"Erro ao processar a URL na linha {cell.row}: {e}")            
+        # Pequena pausa para evitar sobrecarregar o servidor
+        time.sleep(2)
+
+# Salvar as alterações de volta no arquivo Excel
+wb.save('C:/Users/3855-2278/Desktop/Teste automatizacao/teste01.xlsx')  # Salvar com um nome diferente para não sobrescrever o original
+
+# Fechar o navegador
+driver.quit()
